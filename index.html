@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SONiC — Multi-University Student Hub</title>
+<style>
+  :root {
+    --primary: #6D28D9;
+    --primary-light: #EDE9FE;
+    --bg: #F5F3FF;
+    --surface: #FFFFFF;
+    --text: #1F2937;
+    --muted: #6B7280;
+    --border: #E5E7EB;
+    --success: #059669;
+    --danger: #DC2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #111827;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  svg { display: inline-block; flex-shrink: 0; max-width: 100%; max-height: 100%; }
+  .app-shell {
+    width: 100%;
+    max-width: 430px;
+    min-height: 100vh;
+    background: var(--surface);
+    position: relative;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Splash Screen */
+  #splash {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(145deg, #4C1D95, #6D28D9, #7C3AED);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    transition: opacity 0.45s ease, visibility 0.45s ease;
+  }
+  #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  .snc-icon {
+    width: 96px; height: 96px; border-radius: 26px;
+    background: #FFFFFF; color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 900; letter-spacing: -1px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.3);
+    animation: popIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .splash-sub { color: #EDE9FE; margin-top: 14px; font-size: 14px; font-weight: 600; }
+  .splash-bar { width: 120px; height: 4px; background: rgba(255,255,255,0.25); border-radius: 99px; margin-top: 20px; overflow: hidden; }
+  .splash-fill { height: 100%; width: 0%; background: #FFFFFF; border-radius: 99px; animation: loadBar 1.2s ease forwards; }
+  @keyframes popIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes loadBar { to { width: 100%; } }
+
+  /* Screens */
+  .screen { display: none; flex-direction: column; flex: 1; padding: 20px; padding-bottom: 90px; }
+  .screen.active { display: flex; }
+  .center-screen { justify-content: center; padding-bottom: 30px; }
+
+  h1 { font-size: 24px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+  h2 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  p.sub { font-size: 14px; color: var(--muted); line-height: 1.45; margin-bottom: 18px; }
+
+  .btn {
+    width: 100%; padding: 14px 16px; border-radius: 12px; border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-outline { background: #fff; color: var(--text); border: 1.5px solid var(--border); }
+  .btn-danger { background: #FEE2E2; color: var(--danger); }
+
+  .brand-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--primary-light); color: var(--primary);
+    padding: 6px 14px; border-radius: 99px; font-weight: 800; font-size: 13px;
+    margin-bottom: 16px; align-self: flex-start;
+  }
+  .auth-hero {
+    background: linear-gradient(135deg, #EDE9FE, #F5F3FF);
+    border-radius: 20px; padding: 28px 20px; text-align: center; margin-bottom: 24px;
+  }
+  .auth-hero .snc-mini {
+    width: 64px; height: 64px; border-radius: 18px;
+    background: var(--primary); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900; margin-bottom: 12px;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    display: none; align-items: center; justify-content: center; z-index: 500; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 370px; background: #fff;
+    border-radius: 20px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+  .acct-item {
+    display: flex; align-items: center; gap: 12px; padding: 12px;
+    border-radius: 12px; border: 1px solid var(--border); margin-bottom: 10px; cursor: pointer;
+  }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; color: #fff;
+    font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+  }
+  .acct-name { font-size: 14px; font-weight: 700; }
+  .acct-email { font-size: 12px; color: var(--muted); }
+  .input {
+    width: 100%; padding: 12px; border-radius: 10px;
+    border: 1.5px solid var(--border); font-size: 14px; margin-bottom: 10px;
+  }
+  .err { color: var(--danger); font-size: 12px; font-weight: 600; margin-bottom: 8px; display: none; }
+
+  /* Onboarding */
+  .back-btn {
+    background: none; border: none; font-size: 15px; font-weight: 700;
+    color: var(--primary); cursor: pointer; align-self: flex-start; margin-bottom: 12px;
+  }
+  .option-card {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px; border: 1.5px solid var(--border); border-radius: 12px; margin-bottom: 10px; cursor: pointer;
+  }
+  .option-card.selected { border-color: var(--primary); background: var(--primary-light); }
+  .radio-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #9CA3AF; flex-shrink: 0; }
+  .option-card.selected .radio-dot { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 3px #fff; }
+  .check-box {
+    width: 20px; height: 20px; border-radius: 6px; border: 2px solid #9CA3AF;
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 900;
+  }
+  .option-card.selected .check-box { border-color: var(--primary); background: var(--primary); }
+
+  /* Dashboard */
+  .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .banner {
+    background: linear-gradient(135deg, #4C1D95, #7C3AED);
+    color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 18px;
+  }
+  .banner-tag {
+    display: inline-block; background: rgba(255,255,255,0.2);
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-bottom: 6px;
+  }
+  .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .tile {
+    border-radius: 16px; padding: 16px 14px; color: #fff; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: 98px; border: none; text-align: left;
+  }
+  .tile-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+  .tile-sub { font-size: 11px; opacity: 0.9; margin-top: 4px; }
+  .t-blue { background: linear-gradient(135deg, #0EA5E9, #0284C7); }
+  .t-purple { background: linear-gradient(135deg, #8B5CF6, #6D28D9); }
+  .t-red { background: linear-gradient(135deg, #F43F5E, #E11D48); }
+  .t-teal { background: linear-gradient(135deg, #14B8A6, #0D9488); }
+
+  .feed-item {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    margin-bottom: 10px; display: flex; gap: 12px; align-items: center;
+  }
+  .feed-badge {
+    width: 40px; height: 40px; border-radius: 10px; background: var(--primary-light);
+    color: var(--primary); font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  .card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: #fff; }
+  .chip-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+  .chip { padding: 6px 12px; border-radius: 99px; background: #F3F4F6; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; border: none; }
+  .chip.active { background: var(--primary); color: #fff; }
+  .quiz-opt { padding: 12px; border-radius: 10px; border: 1.5px solid var(--border); margin-bottom: 8px; cursor: pointer; font-size: 14px; }
+  .quiz-opt.correct { border-color: var(--success); background: #D1FAE5; color: #065F46; font-weight: 700; }
+  .quiz-opt.wrong { border-color: var(--danger); background: #FEE2E2; color: #991B1B; }
+  .gpa-box { background: linear-gradient(135deg, #5B21B6, #7C3AED); color: #fff; border-radius: 16px; padding: 18px; text-align: center; margin-bottom: 14px; }
+  .gpa-val { font-size: 38px; font-weight: 900; line-height: 1.1; }
+  .gpa-row { display: grid; grid-template-columns: 1.4fr 0.7fr 0.9fr; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  select.mini-sel { padding: 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px; background: #fff; }
+
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px; background: #fff; border-top: 1px solid var(--border);
+    display: none; justify-content: space-around; padding: 8px 4px 12px; z-index: 100;
+  }
+  .bottom-nav.show { display: flex; }
+  .nav-btn {
+    background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+  }
+  .nav-btn.active { color: var(--primary); }
+  .nav-dot { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- SPLASH -->
+  <div id="splash">
+    <div class="snc-icon">SNC</div>
+    <div class="splash-sub">SONiC Student Hub</div>
+    <div class="splash-bar"><div class="splash-fill"></div></div>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="screen-auth" class="screen center-screen">
+    <div class="brand-pill">SONiC • Multi-University</div>
+    <div class="auth-hero">
+      <div class="snc-mini">SNC</div>
+      <h1>Your Study Hub</h1>
+      <p class="sub" style="margin-bottom:0">Lecture notes, past questions, timetable, and CGPA calculator across Nigerian universities.</p>
+    </div>
+    <button class="btn btn-primary" onclick="openAuthModal()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+      Continue with Google (Gmail)
+    </button>
+    <p class="sub" style="text-align:center; margin-top:14px; font-size:12px;">A valid <b>@gmail.com</b> account is required. Stay logged in until you sign out.</p>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div id="auth-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 style="text-align:center; margin-bottom:4px;">Choose an account</h2>
+      <p class="sub" style="text-align:center; margin-bottom:14px;">to continue to <b>SONiC</b></p>
+      <div class="acct-item" onclick="loginWithGmail('Covenant Njoku', 'covenantnjoku850@gmail.com')">
+        <div class="avatar" style="background:#6D28D9;">C</div>
+        <div><div class="acct-name">Covenant Njoku</div><div class="acct-email">covenantnjoku850@gmail.com</div></div>
+      </div>
+      <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;">
+      <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:8px;">Add another Gmail account</div>
+      <input id="custom-name" class="input" type="text" placeholder="Full Name">
+      <input id="custom-email" class="input" type="email" placeholder="yourname@gmail.com">
+      <div id="auth-err" class="err">Please enter your name and a valid @gmail.com address.</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" style="flex:1; padding:11px;" onclick="closeAuthModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:1.4; padding:11px;" onclick="submitCustomGmail()">Sign In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONBOARDING 1: SCHOOL -->
+  <div id="screen-school" class="screen">
+    <h1>Select School</h1>
+    <p class="sub">Choose your university to load your hub.</p>
+    <div id="school-list"></div>
+    <input id="custom-school" class="input" type="text" placeholder="If Other, enter university name..." style="display:none;" oninput="setCustomSchool(this.value)">
+    <button id="btn-school-next" class="btn btn-primary" style="margin-top:auto;" disabled onclick="go('screen-level')">Proceed</button>
+  </div>
+
+  <!-- ONBOARDING 2: LEVEL -->
+  <div id="screen-level" class="screen">
+    <button class="back-btn" onclick="go('screen-school')">← Back</button>
+    <h1>Select Level & Semester</h1>
+    <p class="sub">Pick your current academic level.</p>
+    <div id="level-list"></div>
+    <button id="btn-level-next" class="btn btn-primary" style="margin-top:auto;" disabled onclick="go('screen-dept')">Proceed</button>
+  </div>
+
+  <!-- ONBOARDING 3: FACULTY / DEPT -->
+  <div id="screen-dept" class="screen">
+    <button class="back-btn" onclick="go('screen-level')">← Back</button>
+    <h1>Faculty & Department</h1>
+    <p class="sub">Tailors your courses and study feed.</p>
+    <label style="font-size:13px; font-weight:700; margin-bottom:6px;">Faculty / School</label>
+    <select id="sel-faculty" class="input">
+      <option value="SOES">School of Environmental Sciences</option>
+      <option value="SICT">School of Info & Comm Tech</option>
+      <option value="SEET">School of Engineering</option>
+      <option value="FSS">Faculty of Social Sciences</option>
+    </select>
+    <label style="font-size:13px; font-weight:700; margin-bottom:6px;">Department</label>
+    <input id="inp-dept" class="input" type="text" value="Quantity Surveying (QST)" placeholder="e.g., Quantity Surveying, Computer Science">
+    <button class="btn btn-primary" style="margin-top:auto;" onclick="saveDeptAndNext()">Continue to Courses</button>
+  </div>
+
+  <!-- ONBOARDING 4: COURSES -->
+  <div id="screen-courses" class="screen">
+    <button class="back-btn" onclick="go('screen-dept')">← Back</button>
+    <h1>Select Your Courses</h1>
+    <p class="sub">Pick at least <b>2 courses</b> to finish setup.</p>
+    <div id="course-picker-list"></div>
+    <button id="btn-finish-setup" class="btn btn-primary" style="margin-top:12px;" disabled onclick="finishSetup()">Complete Setup</button>
+  </div>
+
+  <!-- HOME -->
+  <div id="screen-home" class="screen">
+    <div class="dash-header">
+      <div>
+        <div style="font-size:20px; font-weight:800;">Hi, <span id="user-first-name">Student</span></div>
+        <div style="font-size:12px; color:var(--muted);">Ready to learn and study today?</div>
+      </div>
+      <div onclick="handleSecretTap()" style="background:var(--primary-light); color:var(--primary); font-weight:900; padding:6px 10px; border-radius:10px; font-size:12px; cursor:pointer; user-select:none;">SNC</div>
+    </div>
+
+    <div class="banner">
+      <span class="banner-tag" id="banner-tag">2026/2027 SESSION</span>
+      <div style="font-size:16px; font-weight:800;" id="banner-dept">University • Department</div>
+      <div style="font-size:12px; opacity:0.9; margin-top:4px;"><span id="course-count-badge">0</span> active courses synced</div>
+    </div>
+
+    <div class="grid-2x2">
+      <button class="tile t-blue" onclick="openTab('screen-notes')"><div class="tile-title">Lecture Notes</div><div class="tile-sub">Quick summaries</div></button>
+      <button class="tile t-purple" onclick="openTab('screen-quiz')"><div class="tile-title">Past Questions</div><div class="tile-sub">Practice quiz</div></button>
+      <button class="tile t-red" onclick="openTab('screen-gpa')"><div class="tile-title">CGPA Calculator</div><div class="tile-sub">Grade points</div></button>
+      <button class="tile t-teal" onclick="openTab('screen-timetable')"><div class="tile-title">Timetable</div><div class="tile-sub">Weekly classes</div></button>
+    </div>
+
+    <h2>General Information</h2>
+    <div class="feed-item">
+      <div class="feed-badge">SNC</div>
+      <div><div style="font-size:14px; font-weight:700;">Welcome to SONiC Hub</div><div style="font-size:12px; color:var(--muted);">Signups sync to Firebase & your session stays saved.</div></div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div id="screen-notes" class="screen">
+    <h1>Lecture Notes</h1>
+    <p class="sub">Core summaries for your active courses.</p>
+    <div class="chip-row" id="note-chips"></div>
+    <div id="notes-container"></div>
+  </div>
+
+  <!-- QUIZ -->
+  <div id="screen-quiz" class="screen">
+    <h1>Past Questions</h1>
+    <p class="sub">Tap an option to check your answer immediately.</p>
+    <div id="quiz-container"></div>
+  </div>
+
+  <!-- TIMETABLE -->
+  <div id="screen-timetable" class="screen">
+    <h1>Timetable</h1>
+    <p class="sub">Weekly lecture schedule.</p>
+    <div id="timetable-container"></div>
+  </div>
+
+  <!-- GPA -->
+  <div id="screen-gpa" class="screen">
+    <h1>CGPA Calculator</h1>
+    <p class="sub">5.0 Grading Scale (A=5, B=4, C=3, D=2, E=1, F=0)</p>
+    <div class="gpa-box">
+      <div style="font-size:12px; opacity:0.9; font-weight:700;">CALCULATED GPA</div>
+      <div class="gpa-val" id="gpa-output">0.00</div>
+      <div style="font-size:12px; opacity:0.9;" id="gpa-units">0 Total Credit Units</div>
+    </div>
+    <div id="gpa-rows"></div>
+  </div>
+
+  <!-- MENU -->
+  <div id="screen-menu" class="screen">
+    <h1>Profile & Menu</h1>
+    <div class="card" style="display:flex; align-items:center; gap:12px;">
+      <div class="avatar" id="menu-avatar" style="background:var(--primary); width:46px; height:46px;">S</div>
+      <div>
+        <div style="font-size:16px; font-weight:800;" id="menu-name">Student</div>
+        <div style="font-size:12px; color:var(--muted);" id="menu-email">email@gmail.com</div>
+      </div>
+    </div>
+    <div class="card">
+      <div style="font-size:13px; color:var(--muted);">Institution</div>
+      <div style="font-size:14px; font-weight:700; margin-bottom:10px;" id="menu-school">-</div>
+      <div style="font-size:13px; color:var(--muted);">Department</div>
+      <div style="font-size:14px; font-weight:700;" id="menu-dept">-</div>
+    </div>
+    <button class="btn btn-outline" style="margin-bottom:10px;" onclick="go('screen-school')">Change School / Courses</button>
+    <button class="btn btn-danger" onclick="signOut()">Sign Out of Gmail Account</button>
+  </div>
+
+  <!-- HIDDEN ADMIN MODAL -->
+  <div id="admin-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-height:80vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">Registered Users</h2>
+        <button onclick="document.getElementById('admin-modal').classList.remove('open')" style="background:none; border:none; font-size:20px; cursor:pointer;">✕</button>
+      </div>
+      <p class="sub" id="admin-count" style="margin-bottom:10px;">Loading...</p>
+      <div id="admin-user-list"></div>
+    </div>
+  </div>
+
+  <nav id="bottom-nav" class="bottom-nav">
+    <button class="nav-btn active" data-target="screen-home" onclick="openTab('screen-home')"><span class="nav-dot">🏠</span>Home</button>
+    <button class="nav-btn" data-target="screen-notes" onclick="openTab('screen-notes')"><span class="nav-dot">📚</span>Notes</button>
+    <button class="nav-btn" data-target="screen-timetable" onclick="openTab('screen-timetable')"><span class="nav-dot">📅</span>Planner</button>
+    <button class="nav-btn" data-target="screen-gpa" onclick="openTab('screen-gpa')"><span class="nav-dot">🧮</span>CGPA</button>
+    <button class="nav-btn" data-target="screen-menu" onclick="openTab('screen-menu')"><span class="nav-dot">☰</span>Menu</button>
+  </nav>
+</div>
+
+<script>
+// Firebase config from your project (ride-3bfcb)
+const FIREBASE_DB_URL = "https://ride-3bfcb-default-rtdb.firebaseio.com";
+const ADMIN_PIN = "2026"; // Change before publishing
+
+const SCHOOLS = [
+  "Federal University of Technology (FUTO)",
+  "University of Benin (UNIBEN)",
+  "University of Nigeria Nsukka (UNN)",
+  "Michael Okpara University of Agriculture (MOUAU)",
+  "Nnamdi Azikiwe University (UNIZIK)",
+  "Other University"
+];
+const LEVELS = ["First Semester 100 Level", "Second Semester 100 Level", "First Semester 200 Level", "Second Semester 200 Level"];
+const COURSES = [
+  { code: "PHY 101", title: "General Physics I", units: 3 },
+  { code: "MTH 101", title: "Elementary Mathematics I", units: 3 },
+  { code: "CHM 101", title: "General Chemistry I", units: 3 },
+  { code: "GST 111", title: "Communication in English", units: 2 },
+  { code: "GST 103", title: "Use of Library & ICT", units: 2 },
+  { code: "FRN 101", title: "Introductory French", units: 2 },
+  { code: "QST 101", title: "Intro to Quantity Surveying", units: 2 },
+  { code: "COS 101", title: "Intro to Computing", units: 2 }
+];
+const NOTES = {
+  "PHY 101": ["Dimensional Analysis: Check consistency using [M], [L], [T].", "Kinematics: v = u + at, s = ut + ½at², v² = u² + 2as."],
+  "CHM 101": ["Stoichiometry: Moles = Mass / Molar Mass.", "Limiting Reagent: Determines maximum theoretical yield."],
+  "MTH 101": ["Arithmetic Progression: Tₙ = a + (n - 1)d.", "Indices: aᵐ × aⁿ = aᵐ⁺ⁿ, (aᵐ)ⁿ = aᵐⁿ."],
+  "GST 111": ["Subject-Verb Agreement: Singular subjects take singular verbs."],
+  "FRN 101": ["Greetings: Bonjour (Good morning), Comment ça va? (How are you?)."]
+};
+const QUIZ = [
+  { q: "What is the SI unit of Force?", opts: ["Joule", "Newton", "Watt", "Pascal"], ans: 1 },
+  { q: "In an AP where a = 3 and d = 4, what is the 5th term?", opts: ["15", "19", "23", "17"], ans: 1 },
+  { q: "How many moles are in 18g of H₂O (molar mass = 18 g/mol)?", opts: ["0.5 mol", "1.0 mol", "2.0 mol", "18 mol"], ans: 1 }
+];
+const TIMETABLE = [
+  { day: "Monday", items: "PHY 101 (8:00 AM) • GST 111 (11:00 AM)" },
+  { day: "Tuesday", items: "MTH 101 (9:00 AM) • Core Dept Class (1:00 PM)" },
+  { day: "Wednesday", items: "CHM 101 (8:00 AM) • FRN 101 (12:00 PM)" },
+  { day: "Thursday", items: "COS 101 (10:00 AM) • Study Group (2:00 PM)" },
+  { day: "Friday", items: "GST 103 (9:00 AM) • Revision" }
+];
+
+let state = JSON.parse(localStorage.getItem("sonic_state") || "null") || {
+  user: null,
+  school: "",
+  customSchool: "",
+  level: "",
+  faculty: "SOES",
+  dept: "Quantity Surveying (QST)",
+  courses: ["PHY 101", "MTH 101", "CHM 101", "GST 111"],
+  grades: { "PHY 101": 5, "MTH 101": 5, "CHM 101": 4, "GST 111": 4 },
+  setupDone: false
+};
+
+function save() { localStorage.setItem("sonic_state", JSON.stringify(state)); }
+function activeSchoolName() {
+  return state.school === "Other University" ? (state.customSchool || "Other University") : state.school;
+}
+
+function go(screenId) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(screenId).classList.add("active");
+  const nav = document.getElementById("bottom-nav");
+  const dashScreens = ["screen-home", "screen-notes", "screen-quiz", "screen-timetable", "screen-gpa", "screen-menu"];
+  nav.classList.toggle("show", dashScreens.includes(screenId));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.target === screenId));
+  window.scrollTo(0, 0);
+}
+function openTab(id) {
+  go(id);
+  if (id === "screen-notes") renderNotes();
+  if (id === "screen-quiz") renderQuiz();
+  if (id === "screen-timetable") renderTimetable();
+  if (id === "screen-gpa") renderGPA();
+  if (id === "screen-menu") renderMenu();
+}
+
+function openAuthModal() { document.getElementById("auth-modal").classList.add("open"); }
+function closeAuthModal() { document.getElementById("auth-modal").classList.remove("open"); }
+
+function logUserToFirebase(name, email) {
+  fetch(`${FIREBASE_DB_URL}/sonic_users.json`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      email,
+      school: activeSchoolName() || "Pending",
+      level: state.level || "Pending",
+      dept: state.dept || "Pending",
+      joinedAt: new Date().toISOString()
+    })
+  }).catch(() => {});
+}
+
+function loginWithGmail(name, email) {
+  state.user = { name, email };
+  save();
+  logUserToFirebase(name, email);
+  closeAuthModal();
+  if (state.setupDone) { renderHome(); openTab("screen-home"); }
+  else { renderOnboarding(); go("screen-school"); }
+}
+function submitCustomGmail() {
+  const name = document.getElementById("custom-name").value.trim();
+  const email = document.getElementById("custom-email").value.trim().toLowerCase();
+  const err = document.getElementById("auth-err");
+  if (!name || !email.endsWith("@gmail.com") || email.length < 11) { err.style.display = "block"; return; }
+  err.style.display = "none";
+  loginWithGmail(name, email);
+}
+function signOut() { state.user = null; save(); go("screen-auth"); }
+
+function renderOnboarding() {
+  document.getElementById("school-list").innerHTML = SCHOOLS.map(s =>
+    `<div class="option-card ${state.school===s?'selected':''}" onclick="pickSchool('${s}')"><span>${s}</span><span class="radio-dot"></span></div>`
+  ).join("");
+  const customInp = document.getElementById("custom-school");
+  customInp.style.display = state.school === "Other University" ? "block" : "none";
+  customInp.value = state.customSchool || "";
+  const validSchool = state.school && (state.school !== "Other University" || (state.customSchool || "").trim().length > 1);
+  document.getElementById("btn-school-next").disabled = !validSchool;
+
+  document.getElementById("level-list").innerHTML = LEVELS.map(l =>
+    `<div class="option-card ${state.level===l?'selected':''}" onclick="pickLevel('${l}')"><span>${l}</span><span class="radio-dot"></span></div>`
+  ).join("");
+  document.getElementById("btn-level-next").disabled = !state.level;
+  document.getElementById("inp-dept").value = state.dept || "";
+  renderCoursePicker();
+}
+function pickSchool(s) { state.school = s; save(); renderOnboarding(); }
+function setCustomSchool(v) { state.customSchool = v; save(); renderOnboarding(); }
+function pickLevel(l) { state.level = l; save(); renderOnboarding(); }
+function saveDeptAndNext() {
+  state.faculty = document.getElementById("sel-faculty").value;
+  state.dept = document.getElementById("inp-dept").value.trim() || "General Studies";
+  save();
+  renderCoursePicker();
+  go("screen-courses");
+}
+function renderCoursePicker() {
+  document.getElementById("course-picker-list").innerHTML = COURSES.map(c => {
+    const sel = state.courses.includes(c.code);
+    return `<div class="option-card ${sel?'selected':''}" onclick="toggleCourse('${c.code}')">
+      <div><div style="font-weight:700;font-size:14px;">${c.code}</div><div style="font-size:12px;color:var(--muted);">${c.title} • ${c.units} Units</div></div>
+      <div class="check-box">${sel?'✓':''}</div>
+    </div>`;
+  }).join("");
+  document.getElementById("btn-finish-setup").disabled = state.courses.length < 2;
+}
+function toggleCourse(code) {
+  if (state.courses.includes(code)) state.courses = state.courses.filter(x => x !== code);
+  else state.courses.push(code);
+  save();
+  renderCoursePicker();
+}
+function finishSetup() {
+  state.setupDone = true;
+  save();
+  if (state.user) logUserToFirebase(state.user.name, state.user.email);
+  renderHome();
+  openTab("screen-home");
+}
+
+function renderHome() {
+  const first = (state.user?.name || "Student").split(" ")[0];
+  document.getElementById("user-first-name").textContent = first;
+  document.getElementById("banner-tag").textContent = (state.level || "2026/2027").toUpperCase();
+  document.getElementById("banner-dept").textContent = `${activeSchoolName() || "University"} • ${state.dept}`;
+  document.getElementById("course-count-badge").textContent = state.courses.length;
+}
+let activeNote = "PHY 101";
+function renderNotes() {
+  const keys = Object.keys(NOTES);
+  document.getElementById("note-chips").innerHTML = keys.map(k =>
+    `<button class="chip ${k===activeNote?'active':''}" onclick="activeNote='${k}';renderNotes()">${k}</button>`
+  ).join("");
+  document.getElementById("notes-container").innerHTML = (NOTES[activeNote] || []).map(line =>
+    `<div class="card" style="font-size:14px;line-height:1.5;">${line}</div>`
+  ).join("");
+}
+function renderQuiz() {
+  document.getElementById("quiz-container").innerHTML = QUIZ.map((item, qi) =>
+    `<div class="card"><div style="font-weight:700;font-size:14px;margin-bottom:10px;">${qi+1}. ${item.q}</div>` +
+    item.opts.map((o, oi) => `<div class="quiz-opt" id="q-${qi}-${oi}" onclick="answerQuiz(${qi},${oi},${item.ans})">${o}</div>`).join("") +
+    `</div>`
+  ).join("");
+}
+function answerQuiz(qi, oi, ans) {
+  document.getElementById(`q-${qi}-${ans}`).classList.add("correct");
+  if (oi !== ans) document.getElementById(`q-${qi}-${oi}`).classList.add("wrong");
+}
+function renderTimetable() {
+  document.getElementById("timetable-container").innerHTML = TIMETABLE.map(t =>
+    `<div class="card"><div style="font-weight:800;color:var(--primary);margin-bottom:4px;">${t.day}</div><div style="font-size:13px;color:var(--muted);">${t.items}</div></div>`
+  ).join("");
+}
+function renderGPA() {
+  const active = COURSES.filter(c => state.courses.includes(c.code));
+  document.getElementById("gpa-rows").innerHTML = active.map(c => {
+    const val = state.grades[c.code] ?? 4;
+    return `<div class="gpa-row card" style="margin-bottom:8px;">
+      <div><b>${c.code}</b><div style="font-size:11px;color:var(--muted);">${c.units} Units</div></div>
+      <div style="text-align:center;font-weight:700;">${c.units}u</div>
+      <select class="mini-sel" onchange="setGrade('${c.code}',this.value)">
+        <option value="5" ${val==5?'selected':''}>A (5)</option>
+        <option value="4" ${val==4?'selected':''}>B (4)</option>
+        <option value="3" ${val==3?'selected':''}>C (3)</option>
+        <option value="2" ${val==2?'selected':''}>D (2)</option>
+        <option value="1" ${val==1?'selected':''}>E (1)</option>
+        <option value="0" ${val==0?'selected':''}>F (0)</option>
+      </select>
+    </div>`;
+  }).join("");
+  calcGPA();
+}
+function setGrade(code, v) { state.grades[code] = Number(v); save(); calcGPA(); }
+function calcGPA() {
+  const active = COURSES.filter(c => state.courses.includes(c.code));
+  let pts = 0, units = 0;
+  active.forEach(c => { pts += (state.grades[c.code] ?? 4) * c.units; units += c.units; });
+  document.getElementById("gpa-output").textContent = units ? (pts / units).toFixed(2) : "0.00";
+  document.getElementById("gpa-units").textContent = `${units} Total Credit Units`;
+}
+function renderMenu() {
+  document.getElementById("menu-name").textContent = state.user?.name || "Student";
+  document.getElementById("menu-email").textContent = state.user?.email || "";
+  document.getElementById("menu-avatar").textContent = (state.user?.name || "S")[0].toUpperCase();
+  document.getElementById("menu-school").textContent = activeSchoolName() || "-";
+  document.getElementById("menu-dept").textContent = state.dept || "-";
+}
+
+// Hidden 5-tap Admin View
+let tapCount = 0, tapTimer = null;
+function handleSecretTap() {
+  tapCount++;
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+  if (tapCount >= 5) {
+    tapCount = 0;
+    const pin = prompt("Enter Admin PIN:");
+    if (pin === ADMIN_PIN) openAdminView();
+  }
+}
+function openAdminView() {
+  const modal = document.getElementById("admin-modal");
+  const list = document.getElementById("admin-user-list");
+  const count = document.getElementById("admin-count");
+  modal.classList.add("open");
+  list.innerHTML = "";
+  count.textContent = "Fetching registered emails...";
+  fetch(`${FIREBASE_DB_URL}/sonic_users.json`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data) { count.textContent = "0 users registered yet."; return; }
+      const users = Object.values(data).reverse();
+      count.textContent = `${users.length} total signup(s)`;
+      list.innerHTML = users.map(u => `
+        <div style="border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:8px; font-size:13px;">
+          <div style="font-weight:700;">${u.name || "Unknown"}</div>
+          <div style="color:var(--primary); word-break:break-all;">${u.email}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">${u.school || ""} • ${u.dept || ""}</div>
+        </div>
+      `).join("");
+    })
+    .catch(() => { count.textContent = "Could not load users. Check Realtime Database rules/URL."; });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  renderOnboarding();
+  setTimeout(() => {
+    document.getElementById("splash").classList.add("hide");
+    if (state.user) {
+      if (state.setupDone) { renderHome(); openTab("screen-home"); }
+      else { go("screen-school"); }
+    } else {
+      go("screen-auth");
+    }
+  }, 1300);
+});
+</script>
+</body>
+</html>
